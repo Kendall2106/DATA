@@ -1,0 +1,89 @@
+<div class="body aw-page">
+
+  <div class="aw-head">
+    <div class="aw-title">
+      <h3>Awards <span *ngIf="viewUid">de {{ ownerName }}</span></h3>
+      <p>{{ viewUid ? 'Lo mejor de cada año' : 'Elige lo mejor de cada año en cada categoría' }}</p>
+    </div>
+
+    <div class="aw-pager">
+      <button type="button" (click)="prevWindow()" title="Años anteriores"><i class="uil uil-angle-left-b"></i></button>
+      <span>{{ years[9] }} – {{ years[0] }}</span>
+      <button type="button" (click)="nextWindow()" [disabled]="windowEnd >= currentYear" title="Años siguientes"><i class="uil uil-angle-right-b"></i></button>
+    </div>
+  </div>
+
+  <div class="aw-tabs">
+    <button type="button" *ngFor="let c of categories" [class.active]="selected === c.key" (click)="selectCategory(c.key)">
+      <i class="uil {{ c.icon }}"></i>
+      <strong>{{ c.award }}</strong>
+      <span>{{ c.label }}</span>
+    </button>
+  </div>
+
+  <div class="aw-banner">
+    <i class="uil uil-trophy"></i>
+    <div>
+      <strong>{{ cat.award }}</strong>
+      <span>{{ cat.full }}</span>
+    </div>
+  </div>
+
+  <div class="aw-grid">
+    <div class="aw-card" *ngFor="let y of years" [class.readonly]="viewUid" (click)="openPicker(y)">
+      <span class="aw-year">{{ y }}</span>
+
+      <ng-container *ngIf="award(y) as a; else emptyCard">
+        <div class="aw-poster">
+          <img *ngIf="cover(y)" [src]="cover(y)" alt="" decoding="async">
+          <i *ngIf="!cover(y)" class="uil uil-image"></i>
+          <i class="uil uil-trophy aw-medal"></i>
+        </div>
+        <span class="aw-name" [title]="a.name">{{ a.name }}</span>
+      </ng-container>
+
+      <ng-template #emptyCard>
+        <div class="aw-poster aw-poster-empty">
+          <i class="uil uil-plus"></i>
+          <span>{{ viewUid ? 'Sin elegir' : 'Elegir ' + cat.award }}</span>
+        </div>
+      </ng-template>
+    </div>
+  </div>
+
+  <!-- ========== Elegir ganador ========== -->
+  <div class="aw-overlay" *ngIf="pickerOpen" (click)="pickerOpen = false">
+    <div class="aw-dialog" (click)="$event.stopPropagation()">
+      <div class="aw-dialog-head">
+        <h3>{{ cat.award }} {{ pickerYear }} <span>{{ cat.full }}</span></h3>
+        <button type="button" class="aw-close" (click)="pickerOpen = false">&times;</button>
+      </div>
+
+      <div class="aw-dialog-tools">
+        <input type="text" class="aw-search" [(ngModel)]="search" placeholder="Buscar..." autocomplete="off">
+        <label class="aw-check">
+          <input type="checkbox" [(ngModel)]="onlyYear"> Solo de {{ pickerYear }}
+        </label>
+        <button type="button" class="aw-remove" *ngIf="award(pickerYear)" (click)="removeAward()">Quitar premio</button>
+      </div>
+
+      <div class="aw-dialog-body">
+        <p class="aw-note" *ngIf="pickerLoading">Cargando...</p>
+        <p class="aw-note" *ngIf="!pickerLoading && filteredPicker.length === 0">
+          No hay obras para mostrar. {{ onlyYear ? 'Desmarca "Solo de ' + pickerYear + '" para ver todas.' : '' }}
+        </p>
+
+        <div class="aw-picker-grid">
+          <div class="aw-pick" *ngFor="let item of filteredPicker" [title]="item.name" (click)="choose(item)"
+            [class.current]="award(pickerYear)?.id === item.id">
+            <img [src]="'data:image/jpg;base64,' + item.image" alt="" loading="lazy" decoding="async">
+            <span>{{ item.name }}</span>
+            <small *ngIf="item.score">{{ item.score }} ★</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <app-loader *ngIf="loading"></app-loader>
+</div>

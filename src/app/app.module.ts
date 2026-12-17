@@ -48,6 +48,7 @@ import { AlbumInfoPageComponent } from './pages/album-info-page/album-info-page.
 import { ModalAlbumsComponent } from './pages/component/modal-albums/modal-albums.component';
 import { LoginComponent } from './pages/login/login.component';
 import { LoaderComponent } from './pages/loader/loader.component';
+import { AwardsComponent } from './pages/awards/awards.component';
 
 
 
@@ -89,7 +90,8 @@ import { LoaderComponent } from './pages/loader/loader.component';
     AlbumInfoPageComponent,
     ModalAlbumsComponent,
     LoginComponent,
-    LoaderComponent
+    LoaderComponent,
+    AwardsComponent
   ],
   imports: [
     BrowserModule,

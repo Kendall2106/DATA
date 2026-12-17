@@ -21,6 +21,13 @@ export class GraphicsPageComponent implements OnInit {
   stats: any = null;   // resumen general (Home)
   cat: any = null;     // graficas de la categoria elegida
 
+  // Filtro por año (solo en las categorias)
+  selectedYear: string = 'all';
+  availableYears: number[] = [];
+  private catItems: any[] = [];
+  private catCategories: any[] = [];
+  private monthNames = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
   tabs = [
     { key: 'Animes', label: 'Animes', icon: 'anime.png' },
     { key: 'Movies', label: 'Movies', icon: 'movie.png' },
@@ -43,6 +50,8 @@ export class GraphicsPageComponent implements OnInit {
   loadData(type: string) {
     this.selectedItem = type;
     this.error = '';
+    this.selectedYear = 'all';
+    this.availableYears = [];
     if (type !== 'Home') {
       this.loadCategory(type);
     }
@@ -121,7 +130,10 @@ export class GraphicsPageComponent implements OnInit {
 
       // Solo se muestra si el usuario no cambio de pestaña mientras cargaba
       if (this.selectedItem === type) {
-        this.cat = this.buildStats(type, items, categories);
+        this.catItems = items;
+        this.catCategories = categories;
+        this.availableYears = this.yearsOf(items);
+        this.cat = this.buildStats(type, this.itemsForYear(), categories);
       }
     } catch (error) {
       console.error("Error al cargar las graficas:", error);
@@ -131,6 +143,28 @@ export class GraphicsPageComponent implements OnInit {
     }
   }
 
+  // Cambio de año en el selector
+  onYearChange() {
+    this.cat = this.buildStats(this.selectedItem, this.itemsForYear(), this.catCategories);
+  }
+
+  private yearsOf(items: any[]): number[] {
+    const years = new Set<number>();
+    items.forEach(i => {
+      const d = this.parseDate(i.date);
+      if (d) { years.add(d.year); }
+    });
+    return [...years].sort((a, b) => b - a);
+  }
+
+  private itemsForYear(): any[] {
+    if (this.selectedYear === 'all') {
+      return this.catItems;
+    }
+    const year = Number(this.selectedYear);
+    return this.catItems.filter(i => this.parseDate(i.date)?.year === year);
+  }
+
   private buildStats(type: string, items: any[], categories: any[]): any {
     const now = new Date().getFullYear();
     const total = items.length;
@@ -138,13 +172,26 @@ export class GraphicsPageComponent implements OnInit {
     const avg = rated.length ? rated.reduce((sum, i) => sum + Number(i.score), 0) / rated.length : 0;
     const parsed = items.map(item => ({ item, d: this.parseDate(item.date) }));
 
-    // Por año (ultimos 7)
-    const yearCounts: any[] = [];
-    for (let y = now - 6; y <= now; y++) {
-      yearCounts.push({ label: String(y), count: parsed.filter(p => p.d && p.d.year === y).length });
+    // Grafica de actividad: por año (ultimos 7) o, si eliges un año, por mes
+    const yearMode = this.selectedYear !== 'all';
+    let chartBars: any[] = [];
+    let chart: any;
+    let kpi4: any;
+
+    if (!yearMode) {
+      for (let y = now - 6; y <= now; y++) {
+        chartBars.push({ label: String(y), count: parsed.filter(p => p.d && p.d.year === y).length });
+      }
+      chart = { title: 'Por año', sub: 'últimos 7 años' };
+      kpi4 = { label: 'Este año', value: String(parsed.filter(p => p.d && p.d.year === now).length) };
+    } else {
+      chartBars = this.monthNames.map((label, i) => ({ label, count: parsed.filter(p => p.d && p.d.month === i + 1).length }));
+      chart = { title: 'Por mes', sub: this.selectedYear };
+      const best = chartBars.reduce((a, b) => b.count > a.count ? b : a, chartBars[0]);
+      kpi4 = { label: 'Mes más activo', value: best.count > 0 ? best.label + ' (' + best.count + ')' : '—' };
     }
-    const maxYear = Math.max(...yearCounts.map(y => y.count), 1);
-    const years = yearCounts.map(y => ({ ...y, pct: (y.count / maxYear) * 100 }));
+    const maxBar = Math.max(...chartBars.map(b => b.count), 1);
+    chart.bars = chartBars.map(b => ({ ...b, pct: (b.count / maxBar) * 100 }));
 
     // Calificaciones
     const rawStars = [5, 4, 3, 2, 1].map(v => ({ value: v, count: items.filter(i => Number(i.score) === v).length }));
@@ -184,8 +231,8 @@ export class GraphicsPageComponent implements OnInit {
       total,
       avg,
       masterpieces: top.length > 0 ? items.filter(i => Number(i.score) === 5).length : 0,
-      thisYear: parsed.filter(p => p.d && p.d.year === now).length,
-      years,
+      kpi4,
+      chart,
       stars,
       ratedTotal: rated.length,
       top,

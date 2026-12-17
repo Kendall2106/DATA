@@ -487,6 +487,12 @@ export class ProfilePageComponent implements OnInit, OnDestroy {
     }
   }
 
+  viewAwards() {
+    if (this.viewUid) {
+      this.router.navigate(['/Awards', this.viewUid]);
+    }
+  }
+
   backToMine() {
     this.router.navigate(['/Profile']);
   }

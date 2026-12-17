@@ -12,6 +12,7 @@ import { GraphicsPageComponent } from './pages/graphics-page/graphics-page.compo
 import { CollectionsComponent } from './pages/collections/collections.component';
 import { AlbumInfoPageComponent } from './pages/album-info-page/album-info-page.component';
 import { LoginComponent } from './pages/login/login.component';
+import { AwardsComponent } from './pages/awards/awards.component';
 import { authGuard } from './core/guard/auth.guard';
 
 const routes: Routes = [
@@ -21,6 +22,8 @@ const routes: Routes = [
   {path:'Settings', component: CreateComponent, canActivate: [authGuard] },
   {path:'Tier', component: TierComponent, canActivate: [authGuard] },
   {path:'Tier/:uid', component: TierComponent, canActivate: [authGuard] },
+  {path:'Awards', component: AwardsComponent, canActivate: [authGuard] },
+  {path:'Awards/:uid', component: AwardsComponent, canActivate: [authGuard] },
   {path:'PendingList', component: PendingListComponent, canActivate: [authGuard] },
   {path:'Profile', component: ProfilePageComponent, canActivate: [authGuard] },
   {path:'Profile/:uid', component: ProfilePageComponent, canActivate: [authGuard] },

@@ -12,6 +12,15 @@
             <i class="uil"><img [src]="'assets/img/Icons/' + t.icon" class="icon">{{ t.label }}</i>
           </button>
         </div>
+
+        <!-- Año a consultar (solo en las categorias) -->
+        <div class="gp-year-select" *ngIf="selectedItem !== 'Home' && availableYears.length > 0">
+          <label for="gpYear"><i class="uil uil-calendar-alt"></i> Año</label>
+          <select id="gpYear" [(ngModel)]="selectedYear" (ngModelChange)="onYearChange()">
+            <option value="all">Todos</option>
+            <option *ngFor="let y of availableYears" [value]="y">{{ y }}</option>
+          </select>
+        </div>
       </div>
     </div>
   </header>
@@ -93,7 +102,7 @@
       <div class="gp-kpis">
         <div class="gp-kpi">
           <i class="uil uil-layer-group"></i>
-          <div><strong>{{ cat.total }}</strong><span>{{ catLabel }} guardados</span></div>
+          <div><strong>{{ cat.total }}</strong><span>{{ catLabel }} {{ selectedYear === 'all' ? 'guardados' : 'en ' + selectedYear }}</span></div>
         </div>
         <div class="gp-kpi">
           <i class="uil uil-star"></i>
@@ -105,16 +114,16 @@
         </div>
         <div class="gp-kpi">
           <i class="uil uil-calendar-alt"></i>
-          <div><strong>{{ cat.thisYear }}</strong><span>Este año</span></div>
+          <div><strong>{{ cat.kpi4.value }}</strong><span>{{ cat.kpi4.label }}</span></div>
         </div>
       </div>
 
       <div class="gp-row">
 
         <section class="gp-panel">
-          <h4 class="gp-title">Por año <span>últimos 7 años</span></h4>
+          <h4 class="gp-title">{{ cat.chart.title }} <span>{{ cat.chart.sub }}</span></h4>
           <div class="gp-years">
-            <div class="gp-year" *ngFor="let y of cat.years">
+            <div class="gp-year" *ngFor="let y of cat.chart.bars">
               <span class="gp-year-count">{{ y.count }}</span>
               <div class="gp-year-bar"><div [style.height.%]="y.pct"></div></div>
               <small>{{ y.label }}</small>

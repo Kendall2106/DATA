@@ -78,6 +78,10 @@ export class SidebarComponent implements OnInit, OnDestroy {
     this.router.navigate(['/Profile']);
   }
 
+  navegarAwards() {
+    this.router.navigate(['/Awards']);
+  }
+
   navegarGraphicsPage() {
     this.router.navigate(['/Graphics']);
   }

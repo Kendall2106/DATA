@@ -10,6 +10,7 @@ import { RecoService } from 'src/app/core/service/recomendacion.service';
 import { ReviewSidebarService } from 'src/app/core/service/review-sidebar.service';
 import { SeriesService } from 'src/app/core/service/series.service';
 import { ModalComponent } from '../component/modal/modal.components';
+import { Utils } from 'src/app/core/utilidades/util';
 
 @Component({
   selector: 'app-pending-list',
@@ -37,6 +38,26 @@ export class PendingListComponent implements OnInit {
   listSeason: any[] = [];
   listSeasonActivate: boolean = false;
   searchText: string = '';
+
+  // ---------- Calendario ----------
+  viewMode: 'list' | 'calendar' = 'list';
+  calYear: number = new Date().getFullYear();
+  monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  planMap: any[][] = [];
+
+  monthDialogOpen: boolean = false;
+  dialogMonth: number = 1;
+  dialogTab: 'pending' | 'new' = 'pending';
+  pickSearch: string = '';
+  pickCategory: string = 'all';
+  newName: string = '';
+  newType: string = 'Games';
+  newImage: string = '';
+  savingPlan: boolean = false;
+
+  planItem: any = null;     // obra para la que se elige mes desde la lista
+  planYear: number = new Date().getFullYear();
+
   categoryList = [
     { key: 'Animes', label: 'Animes', icon: 'anime.png' },
     { key: 'Movies', label: 'Movies', icon: 'movie.png' },
@@ -75,6 +96,7 @@ export class PendingListComponent implements OnInit {
     this.introVisible=true;
     this.isListView=true;
     this.searchText = '';
+    this.viewMode = 'list';
 
     this.viewDataList(this.dataOriginal);
   }
@@ -82,6 +104,7 @@ export class PendingListComponent implements OnInit {
   async loadData(message: any) {
     this.introVisible=false;
     this.searchText = '';
+    this.viewMode = 'list';
     this.type = message;
     this.selectedItem = message;
 
@@ -197,8 +220,9 @@ export class PendingListComponent implements OnInit {
       this.loading = true;
       this.dataOriginal = await this.recoService.getReco();
       this.dataOriginal.forEach((element: any) => {
-        element.image = 'data:image/jpg;base64,' + element.image;
+        element.image = element.image ? 'data:image/jpg;base64,' + element.image : '';
       });
+      this.rebuildPlans();
       this.viewDataList(this.dataOriginal);
     } catch (error) {
       console.error("Error:", error);
@@ -207,6 +231,146 @@ export class PendingListComponent implements OnInit {
     }
   }
 
+
+  // ---------- Calendario: planear que hacer cada mes ----------
+  openCalendar() {
+    this.viewMode = 'calendar';
+    this.rebuildPlans();
+  }
+
+  changeYear(delta: number) {
+    this.calYear += delta;
+    this.rebuildPlans();
+  }
+
+  monthKey(month: number, year: number = this.calYear): string {
+    return year + '-' + String(month).padStart(2, '0');
+  }
+
+  // Agrupa lo planeado de cada mes del año que se esta viendo
+  rebuildPlans() {
+    this.planMap = [];
+    for (let m = 1; m <= 12; m++) {
+      const key = this.monthKey(m);
+      this.planMap[m] = this.dataOriginal
+        .filter(d => d.plannedMonth === key)
+        .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+    }
+  }
+
+  isCurrentMonth(month: number): boolean {
+    const now = new Date();
+    return this.calYear === now.getFullYear() && month === now.getMonth() + 1;
+  }
+
+  planLabel(key: string): string {
+    const [year, month] = (key ?? '').split('-');
+    const name = this.monthNames[Number(month) - 1] ?? '';
+    return name ? name.substring(0, 3) + ' ' + year : '';
+  }
+
+  catLabel(type: string): string {
+    const labels: any = { Animes: 'Anime', Movies: 'Película', Series: 'Serie', Books: 'Libro', Games: 'Juego', Music: 'Música' };
+    return labels[type] ?? type;
+  }
+
+  get plannedTotal(): number {
+    return this.dataOriginal.filter(d => !!d.plannedMonth).length;
+  }
+
+  // ---------- Ventana de un mes ----------
+  openMonth(month: number) {
+    this.dialogMonth = month;
+    this.dialogTab = 'pending';
+    this.pickSearch = '';
+    this.pickCategory = 'all';
+    this.newName = '';
+    this.newImage = '';
+    this.monthDialogOpen = true;
+  }
+
+  // Pendientes que aun no estan en este mes (primero los que no tienen fecha)
+  get pickList(): any[] {
+    const key = this.monthKey(this.dialogMonth);
+    const text = this.pickSearch.trim().toLowerCase();
+    return this.dataOriginal
+      .filter(d => d.plannedMonth !== key)
+      .filter(d => this.pickCategory === 'all' || d.type === this.pickCategory)
+      .filter(d => !text || (d.name ?? '').toLowerCase().includes(text))
+      .sort((a, b) => (a.plannedMonth ? 1 : 0) - (b.plannedMonth ? 1 : 0) || a.name.localeCompare(b.name));
+  }
+
+  async assign(item: any, key: string) {
+    try {
+      await this.recoService.updatePlan(item.id, key);
+      item.plannedMonth = key;
+      this.rebuildPlans();
+    } catch (error) {
+      console.error("Error al planear:", error);
+    }
+  }
+
+  async unassign(item: any) {
+    await this.assign(item, '');
+  }
+
+  onCoverSelected(event: any) {
+    const file = event.target.files[0];
+    if (!file) {
+      return;
+    }
+    Utils.imageToByte(file).then((value: any) => {
+      this.newImage = value;
+    });
+  }
+
+  // Agrega una obra que no esta en tus pendientes (por ejemplo, un juego que aun no se estrena)
+  async addUpcoming() {
+    const name = this.newName.trim();
+    if (!name) {
+      return;
+    }
+
+    try {
+      this.savingPlan = true;
+      const plannedMonth = this.monthKey(this.dialogMonth);
+      const id = await this.recoService.createUpcoming({ name, type: this.newType, image: this.newImage, plannedMonth });
+      this.dataOriginal.push({
+        id, name, type: this.newType, plannedMonth,
+        image: this.newImage ? 'data:image/jpg;base64,' + this.newImage : '',
+        liked: false, upcoming: true, visible: true
+      });
+      this.newName = '';
+      this.newImage = '';
+      this.rebuildPlans();
+      this.dialogTab = 'pending';
+    } catch (error) {
+      console.error("Error al agregar:", error);
+    } finally {
+      this.savingPlan = false;
+    }
+  }
+
+  // ---------- Elegir mes desde una tarjeta de la lista ----------
+  openPlan(item: any) {
+    this.planItem = item;
+    const key: string = item.plannedMonth || '';
+    this.planYear = key ? Number(key.split('-')[0]) : new Date().getFullYear();
+  }
+
+  async choosePlanMonth(month: number) {
+    if (this.planItem) {
+      await this.assign(this.planItem, this.monthKey(month, this.planYear));
+      this.planItem = null;
+    }
+  }
+
+  async clearPlan() {
+    if (this.planItem) {
+      await this.unassign(this.planItem);
+      this.planItem = null;
+    }
+  }
 
   // Marca (o desmarca) una obra como proxima de su categoria; solo puede haber una
   async toggleLike(dataLiked: any, dataTemp: any, forceOn: boolean = false) {

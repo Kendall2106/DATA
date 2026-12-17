@@ -7,14 +7,19 @@
         </div>
         <div class="col-lg-6" style="padding-top: 1.5%;">
             <div class="search-actions">
-                <div class="search-container" *ngIf="!introVisible">
+                <div class="search-container" *ngIf="!introVisible && viewMode === 'list'">
                     <i class="uil uil-search search-icon"></i>
                     <input type="text" class="search-input" placeholder="Search..." [(ngModel)]="searchText"
                         (ngModelChange)="onSearch()">
                 </div>
 
-                <button *ngIf="!introVisible" (click)="getRandomItem()" class="action-button" title="Elegir al azar"><i
-                        class="uil uil-dice-five"></i> </button>
+                <button *ngIf="!introVisible && viewMode === 'list'" (click)="getRandomItem()" class="action-button"
+                    title="Elegir al azar"><i class="uil uil-dice-five"></i> </button>
+
+                <button type="button" class="action-button" [class.active]="viewMode === 'calendar'"
+                    (click)="viewMode === 'calendar' ? goHome('Home') : openCalendar()" title="Calendario">
+                    <i class="uil uil-calendar-alt"></i>
+                </button>
 
                 <div *ngIf="selectedItem === 'Animes'">
                     <button class="action-button" (click)="changeList()"
@@ -33,8 +38,8 @@
                         <span class="pl-count">{{ dataOriginal.length }}</span>
                     </button>
                     <button class="filter-button" *ngFor="let c of categoryList" (click)="loadData(c.key)"
-                        [class.active]="selectedItem === c.key"><i class="uil"><img
-                                [src]="'assets/img/Icons/' + c.icon" class="icon">{{ c.label }}</i>
+                        [class.active]="selectedItem === c.key"><i class="uil"><img [src]="'assets/img/Icons/' + c.icon"
+                                class="icon">{{ c.label }}</i>
                         <span class="pl-count">{{ count(c.key) }}</span>
                     </button>
                 </div>
@@ -43,7 +48,7 @@
     </header>
 
     <!-- ========== Inicio: la proxima eleccion de cada categoria ========== -->
-    <div class="pl-home" *ngIf="introVisible">
+    <div class="pl-home" *ngIf="introVisible && viewMode === 'list'">
         <div class="pl-tile" *ngFor="let c of categoryList" (click)="loadData(c.key)">
             <div class="pl-tile-cover">
                 <img *ngIf="nextPick(c.key)" [src]="nextPick(c.key).image" [alt]="nextPick(c.key).name">
@@ -65,23 +70,34 @@
     </div>
 
     <!-- ========== Categoria ========== -->
-    <div class="mainData" *ngIf="!introVisible">
+    <div class="mainData" *ngIf="!introVisible && viewMode === 'list'">
         <div class="gallery-container" *ngIf="resultFilter.length > 0">
             <div class="movie-card" *ngFor="let movie of resultFilter" [class.is-next]="movie.liked">
                 <div class="cardImage" (click)="openModal(movie)">
 
-                    <div *ngIf="selectedItem !== 'Music'">
+                    <div *ngIf="selectedItem !== 'Music' && movie.image">
                         <img class="image" title="{{ movie.name }}" [src]="movie.image" [alt]="movie.name"
                             [ngClass]="{'cardQuadratureActive': movie.name === selectedData.name}" />
                     </div>
-                    <div *ngIf="selectedItem === 'Music'">
+                    <div *ngIf="selectedItem === 'Music' && movie.image">
                         <img class="imageMusic" title="{{ movie.name }}" [src]="movie.image" [alt]="movie.name"
                             [ngClass]="{'cardQuadratureActive': movie.name === selectedData.name}" />
                     </div>
 
+                    <div class="pl-noimg" *ngIf="!movie.image">
+                        <i class="uil uil-clock"></i>
+                        <span>Próximamente</span>
+                    </div>
+
                     <span class="pl-next-badge" *ngIf="movie.liked">PRÓXIMO</span>
+                    <span class="pl-plan-badge" *ngIf="movie.plannedMonth"><i class="uil uil-calendar-alt"></i> {{
+                        planLabel(movie.plannedMonth) }}</span>
 
                     <div class="pl-actions">
+                        <button type="button" class="pl-action" [class.on]="movie.plannedMonth"
+                            title="Planear en el calendario" (click)="$event.stopPropagation(); openPlan(movie)">
+                            <i class="uil uil-calendar-alt"></i>
+                        </button>
                         <button type="button" class="pl-action" [class.on]="movie.liked"
                             [title]="movie.liked ? 'Quitar de próximo' : 'Marcar como próximo'"
                             (click)="$event.stopPropagation(); toggleLike(movie, data)">
@@ -118,6 +134,155 @@
                 <i class="uil uil-info-circle"></i>
                 Total: {{ introVisible ? dataOriginal.length : resultCount }}
             </p>
+        </div>
+    </div>
+
+    <!-- ========== Calendario ========== -->
+    <div class="pl-calendar" *ngIf="viewMode === 'calendar'">
+        <div class="pl-cal-head">
+            <button type="button" (click)="changeYear(-1)"><i class="uil uil-angle-left-b"></i></button>
+            <h4>{{ calYear }}</h4>
+            <button type="button" (click)="changeYear(1)"><i class="uil uil-angle-right-b"></i></button>
+            <span class="pl-cal-hint">Pulsa un mes para planear lo que harás o agregar algo que aún no se estrena</span>
+        </div>
+
+        <div class="pl-cal-grid">
+            <div class="pl-month" *ngFor="let name of monthNames; let i = index" [class.current]="isCurrentMonth(i + 1)"
+                (click)="openMonth(i + 1)">
+                <div class="pl-month-head">
+                    <strong>{{ name }}</strong>
+                    <span *ngIf="planMap[i + 1]?.length">{{ planMap[i + 1].length }}</span>
+                </div>
+
+                <div class="pl-month-items">
+                    <div class="pl-thumb" *ngFor="let it of planMap[i + 1] | slice:0:8" [class.upcoming]="it.upcoming"
+                        [title]="it.name + ' · ' + catLabel(it.type)">
+                        <img *ngIf="it.image" [src]="it.image" alt="" decoding="async">
+                        <span *ngIf="!it.image">{{ it.name.charAt(0) }}</span>
+                    </div>
+                    <span class="pl-more" *ngIf="(planMap[i + 1]?.length ?? 0) > 8">
+                        +{{ (planMap[i + 1]?.length ?? 0) - 8 }}
+                    </span>
+                </div>
+
+                <p class="pl-month-empty" *ngIf="!planMap[i + 1]?.length">Sin planes</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== Ventana de un mes ========== -->
+    <div class="pl-overlay" *ngIf="monthDialogOpen" (click)="monthDialogOpen = false">
+        <div class="pl-dialog" (click)="$event.stopPropagation()">
+            <div class="pl-dialog-head">
+                <h3>{{ monthNames[dialogMonth - 1] }} {{ calYear }}</h3>
+                <button type="button" class="pl-close" (click)="monthDialogOpen = false">&times;</button>
+            </div>
+
+            <div class="pl-dialog-body">
+
+                <h5 class="pl-sub">Planeado <span>{{ planMap[dialogMonth]?.length || 0 }}</span></h5>
+                <p class="pl-empty-line" *ngIf="!planMap[dialogMonth]?.length">Aún no hay nada planeado para este mes.
+                </p>
+
+                <div class="pl-plan-row" *ngFor="let it of planMap[dialogMonth]">
+                    <div class="pl-plan-cover">
+                        <img *ngIf="it.image" [src]="it.image" alt="" decoding="async">
+                        <span *ngIf="!it.image">{{ it.name.charAt(0) }}</span>
+                    </div>
+                    <div class="pl-plan-text">
+                        <strong>{{ it.name }}</strong>
+                        <small>{{ catLabel(it.type) }}<span *ngIf="it.upcoming"> · No estrenado</span></small>
+                    </div>
+                    <button type="button" class="pl-btn" (click)="unassign(it)">Quitar</button>
+                </div>
+
+                <div class="pl-tabs">
+                    <button type="button" [class.active]="dialogTab === 'pending'" (click)="dialogTab = 'pending'">De
+                        mis pendientes</button>
+                    <button type="button" [class.active]="dialogTab === 'new'" (click)="dialogTab = 'new'">Nuevo / no
+                        estrenado</button>
+                </div>
+
+                <!-- Elegir de los pendientes -->
+                <div *ngIf="dialogTab === 'pending'">
+                    <div class="pl-tools">
+                        <input type="text" class="pl-input" [(ngModel)]="pickSearch" placeholder="Buscar..."
+                            autocomplete="off">
+                        <select class="pl-input" [(ngModel)]="pickCategory">
+                            <option value="all">Todas</option>
+                            <option *ngFor="let c of categoryList" [value]="c.key">{{ catLabel(c.key) }}</option>
+                        </select>
+                    </div>
+
+                    <p class="pl-empty-line" *ngIf="pickList.length === 0">No hay pendientes para mostrar.</p>
+
+                    <div class="pl-pick-grid">
+                        <div class="pl-pick" *ngFor="let it of pickList" [title]="it.name"
+                            (click)="assign(it, monthKey(dialogMonth))">
+                            <div class="pl-pick-cover">
+                                <img *ngIf="it.image" [src]="it.image" alt="" loading="lazy" decoding="async">
+                                <span *ngIf="!it.image">{{ it.name.charAt(0) }}</span>
+                            </div>
+                            <span class="pl-pick-name">{{ it.name }}</span>
+                            <small *ngIf="it.plannedMonth">{{ planLabel(it.plannedMonth) }}</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Algo que aun no esta en la lista (por ejemplo, un juego sin estrenar) -->
+                <div *ngIf="dialogTab === 'new'" class="pl-new">
+                    <div class="pl-field">
+                        <label for="newName">NOMBRE</label>
+                        <input type="text" id="newName" class="pl-input" [(ngModel)]="newName" autocomplete="off"
+                            placeholder="Ej. GTA VI">
+                    </div>
+                    <div class="pl-field">
+                        <label for="newType">CATEGORÍA</label>
+                        <select id="newType" class="pl-input" [(ngModel)]="newType">
+                            <option *ngFor="let c of categoryList" [value]="c.key">{{ catLabel(c.key) }}</option>
+                        </select>
+                    </div>
+                    <div class="pl-field">
+                        <label>PORTADA (opcional)</label>
+                        <label class="pl-btn pl-file">
+                            <i class="uil uil-upload"></i> {{ newImage ? 'Portada elegida' : 'Elegir portada' }}
+                            <input type="file" accept="image/png,.jpg,.jpeg,.gif" (change)="onCoverSelected($event)"
+                                hidden>
+                        </label>
+                    </div>
+                    <button type="button" class="pl-btn pl-btn-main" [disabled]="!newName.trim() || savingPlan"
+                        (click)="addUpcoming()">
+                        Agregar a {{ monthNames[dialogMonth - 1] }}
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== Elegir mes para una obra de la lista ========== -->
+    <div class="pl-overlay" *ngIf="planItem" (click)="planItem = null">
+        <div class="pl-dialog pl-dialog-small" (click)="$event.stopPropagation()">
+            <div class="pl-dialog-head">
+                <h3>Planear <span>{{ planItem.name }}</span></h3>
+                <button type="button" class="pl-close" (click)="planItem = null">&times;</button>
+            </div>
+            <div class="pl-dialog-body">
+                <div class="pl-cal-head pl-plan-year">
+                    <button type="button" (click)="planYear = planYear - 1"><i
+                            class="uil uil-angle-left-b"></i></button>
+                    <h4>{{ planYear }}</h4>
+                    <button type="button" (click)="planYear = planYear + 1"><i
+                            class="uil uil-angle-right-b"></i></button>
+                </div>
+                <div class="pl-month-pick">
+                    <button type="button" *ngFor="let name of monthNames; let i = index"
+                        [class.active]="planItem.plannedMonth === monthKey(i + 1, planYear)"
+                        (click)="choosePlanMonth(i + 1)">{{ name.substring(0, 3) }}</button>
+                </div>
+                <button type="button" class="pl-btn" *ngIf="planItem.plannedMonth" (click)="clearPlan()">Quitar
+                    fecha</button>
+            </div>
         </div>
     </div>
 

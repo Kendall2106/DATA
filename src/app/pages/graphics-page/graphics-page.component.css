@@ -19,6 +19,11 @@ header {
 }
 
 .filter-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   width: 100%;
   padding: 14px 20px 10px;
   background-color: transparent;
@@ -504,4 +509,37 @@ header {
   .gp-row-home {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---------- Selector de año ---------- */
+.gp-year-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gp-year-select label {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.gp-year-select select {
+  padding: 6px 12px;
+  color: #ded8cf;
+  background-color: #0a0a0a;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  outline: none;
+}
+
+.gp-year-select select:focus {
+  border-color: var(--color-2, #ff6a13);
+}
+
+.gp-year-select select option {
+  background-color: var(--color-1);
+  color: var(--color-text);
 }
