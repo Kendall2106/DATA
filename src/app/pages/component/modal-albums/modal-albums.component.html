@@ -1,42 +1,118 @@
-<div class="modalPrin">
+<div class="modalPrin" role="dialog" aria-labelledby="albums-title">
 
-    <div class="modal-body">
+  <header class="head">
+    <h2 id="albums-title">Mis álbumes</h2>
+    <input type="search" class="albums-search" *ngIf="albums.length" [(ngModel)]="search" (ngModelChange)="page = 0"
+      placeholder="Buscar álbum" aria-label="Buscar álbum">
+    <button type="button" class="btn" (click)="toggleForm()">
+      <i class="uil" [ngClass]="showForm ? 'uil-times' : 'uil-plus'"></i>
+      <span>{{ showForm ? 'Cancelar' : 'Nuevo álbum' }}</span>
+    </button>
+    <button type="button" class="btn" (click)="closeModal()" aria-label="Cerrar">
+      <i class="uil uil-times"></i>
+    </button>
+  </header>
 
-        <div class="albums-toolbar">
-            <button type="button" class="albums-add-btn" (click)="toggleForm()">
-                <i class="uil uil-plus"></i> {{ showForm ? 'Cancelar' : 'Nuevo álbum' }}
-            </button>
+  <div class="content">
+
+    <aside class="stats" aria-label="Resumen de la colección">
+      <div class="ring" [style.--p]="stats.percent">
+        <div><strong>{{ stats.percent }}%</strong><span>completado</span></div>
+      </div>
+
+      <dl class="numbers">
+        <div><dt>Obtenidas</dt><dd>{{ stats.have }}<small>/{{ stats.total }}</small></dd></div>
+        <div><dt>Faltan</dt><dd>{{ stats.missing }}</dd></div>
+        <div><dt>Álbumes</dt><dd>{{ albumsDelTipo.length }}</dd></div>
+        <div><dt>Completos</dt><dd class="gold">{{ stats.completed }}</dd></div>
+      </dl>
+
+      <button type="button" class="highlight" *ngIf="nearest" (click)="selectAlbum(nearest.id)" [disabled]="loading">
+        <img [src]="nearest.image" alt="">
+        <span>
+          <small>Más cerca de completar</small>
+          <b>{{ nearest.name }}</b>
+          <em>{{ nearest.total - nearest.tiene === 1 ? 'Falta 1 postal' : 'Faltan ' + (nearest.total - nearest.tiene) + ' postales' }}</em>
+        </span>
+      </button>
+
+      <p class="biggest" *ngIf="biggest">El más grande es <b>{{ biggest.name }}</b>, con {{ biggest.total }} postales.</p>
+    </aside>
+
+    <section class="shelf">
+
+      <form class="album-form" *ngIf="showForm" (ngSubmit)="saveAlbum()">
+        <input type="text" name="albumName" [(ngModel)]="newAlbum.name" placeholder="Nombre del álbum"
+          aria-label="Nombre del álbum" autocomplete="off" maxlength="60" required>
+        <select name="albumTipo" [(ngModel)]="newAlbum.tipo" aria-label="Categoría">
+          <option value="">Sin categoría</option>
+          <option *ngFor="let t of tipos" [value]="t.id">{{ t.label }}</option>
+        </select>
+        <input type="file" name="albumImage" (change)="obtenerImagenAlbum($event)" accept="image/png,.jpg,.jpeg,.gif">
+        <img class="preview" *ngIf="preview" [src]="preview" alt="Vista previa de la portada">
+        <button type="submit" class="btn" [disabled]="!newAlbum.name?.trim() || !newAlbum.image || loading">Guardar</button>
+      </form>
+
+      <div class="album-form" *ngIf="editing">
+        <span class="editing-name">¿De qué es «{{ editing.name }}»?</span>
+        <select [ngModel]="editing.tipo || ''" (ngModelChange)="guardarTipo($event)" aria-label="Categoría">
+          <option value="">Sin categoría</option>
+          <option *ngFor="let t of tipos" [value]="t.id">{{ t.label }}</option>
+        </select>
+        <button type="button" class="btn" (click)="editing = null">Cancelar</button>
+      </div>
+
+      <p class="albums-error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>
+
+      <div class="filters" *ngIf="albums.length">
+        <button type="button" *ngFor="let f of filters" [class.active]="filter === f.id"
+          [attr.aria-pressed]="filter === f.id" (click)="setFilter(f.id)">
+          {{ f.label }} <small>{{ count(f.id) }}</small>
+        </button>
+        <select class="tipo-filter" [ngModel]="tipoFiltro" (ngModelChange)="setTipoFiltro($event)" aria-label="Filtrar por categoría">
+          <option value="">Todas las categorías</option>
+          <option *ngFor="let t of tipos" [value]="t.id">{{ t.label }}</option>
+          <option value="none">Sin categoría</option>
+        </select>
+      </div>
+
+      <div class="gallery" #gallery>
+        <div class="grid" [style.--cols]="cols" [style.--rows]="rows">
+          <div class="card-wrap" *ngFor="let album of pageAlbums">
+          <button type="button" class="card" (click)="selectAlbum(album.id)"
+            [class.done]="estado(album) === 'done'" [disabled]="loading" [title]="album.name">
+            <span class="cover">
+              <img [src]="album.image" alt="" loading="lazy">
+              <span class="badge">{{ estado(album) === 'done' ? 'Completo' : porcentaje(album) + '%' }}</span>
+            </span>
+            <span class="title">{{ album.name }}</span>
+            <span class="bar"><span [style.width.%]="porcentaje(album)"></span></span>
+            <span class="detail">{{ album.total ? album.tiene + ' de ' + album.total : 'Sin postales' }}</span>
+          </button>
+          <button type="button" class="tag" (click)="editarTipo(album)" [attr.aria-label]="'Categoría de ' + album.name">
+            {{ tipoLabel(album.tipo) || '+ Categoría' }}
+          </button>
+          </div>
         </div>
 
-        <form class="album-form" *ngIf="showForm" (ngSubmit)="saveAlbum()">
-            <input type="text" name="albumName" [(ngModel)]="newAlbum.name" placeholder="Nombre del álbum" autocomplete="off" required>
-            <input type="file" name="albumImage" (change)="obtenerImagenAlbum($event)" accept="image/png,.jpg,.jpeg,.gif">
-            <button type="submit" [disabled]="!newAlbum.name || !newAlbum.image">Guardar</button>
-        </form>
-
-        <div class="row">
-
-
-            <div class="gallery-container">
-                <div class="movie-card" *ngFor="let albums of albums">
-                    <div class="cardImage"  *ngIf="sentence == 'save'">
-                            <img (click)="saveInfoAlbum(albums.id)" class="image" title="{{ albums.name }}" [src]="albums.image" [alt]="albums.name" />
-                    </div>
-
-                    <div class="cardImage"  *ngIf="sentence == 'open'">
-                            <img (click)="navegarCollection(albums.id)" class="image" title="{{ albums.name }}" [src]="albums.image" [alt]="albums.name" />
-                    </div>
-                    <div class="stars">
-                    <p class="title">{{albums.name}}</p>
-                </div>
-                </div>
-                
-            </div>
-
-
+        <div class="empty" *ngIf="!loading && !errorMessage && !filteredAlbums.length">
+          <i class="uil uil-books"></i>
+          <p *ngIf="!albums.length">Aún no tienes álbumes. Crea el primero con «Nuevo álbum».</p>
+          <p *ngIf="albums.length">Ningún álbum coincide con la búsqueda o el filtro.</p>
         </div>
+      </div>
 
-        <app-loader *ngIf="loading"></app-loader>
+      <nav class="pager" *ngIf="totalPages > 1" aria-label="Páginas">
+        <button type="button" class="btn" (click)="goToPage(-1)" [disabled]="currentPage === 0" aria-label="Página anterior">
+          <i class="uil uil-angle-left"></i>
+        </button>
+        <span>{{ currentPage + 1 }} de {{ totalPages }}</span>
+        <button type="button" class="btn" (click)="goToPage(1)" [disabled]="currentPage === totalPages - 1" aria-label="Página siguiente">
+          <i class="uil uil-angle-right"></i>
+        </button>
+      </nav>
+    </section>
+  </div>
 
-    </div>
+  <app-loader *ngIf="loading"></app-loader>
 </div>

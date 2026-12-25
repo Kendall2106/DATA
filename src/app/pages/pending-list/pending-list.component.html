@@ -155,13 +155,13 @@
                 </div>
 
                 <div class="pl-month-items">
-                    <div class="pl-thumb" *ngFor="let it of planMap[i + 1] | slice:0:8" [class.upcoming]="it.upcoming"
+                    <div class="pl-thumb" *ngFor="let it of planMap[i + 1] | slice:0:4" [class.upcoming]="it.upcoming"
                         [title]="it.name + ' · ' + catLabel(it.type)">
                         <img *ngIf="it.image" [src]="it.image" alt="" decoding="async">
                         <span *ngIf="!it.image">{{ it.name.charAt(0) }}</span>
                     </div>
-                    <span class="pl-more" *ngIf="(planMap[i + 1]?.length ?? 0) > 8">
-                        +{{ (planMap[i + 1]?.length ?? 0) - 8 }}
+                    <span class="pl-more" *ngIf="(planMap[i + 1]?.length ?? 0) > 4">
+                        +{{ (planMap[i + 1]?.length ?? 0) - 4 }}
                     </span>
                 </div>
 

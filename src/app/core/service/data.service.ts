@@ -29,6 +29,13 @@ export class DataService {
       return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   }
 
+  // Todas las postales del usuario, para calcular las estadísticas de los álbumes
+  async getAllInfoAlbums(): Promise<any[]> {
+    const uid = await this.authService.getUid();
+    const snapshot = await getDocs(query(collection(this.firestore, 'infoAlbums'), where('userId', '==', uid)));
+    return snapshot.docs.map(d => d.data());
+  }
+
   async getAlbumById(albumId: string): Promise<any> {
     const snapshot = await getDoc(doc(this.firestore, `albums/${albumId}`));
     return snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null;
@@ -56,8 +63,13 @@ export class DataService {
     await addDoc(acollection,{
       'userId' : uid,
       'name' : album.name,
+      'tipo' : album.tipo ?? '',
       'image' : album.image
     });
+  }
+
+  async updateAlbum(albumId: string, data: any): Promise<void> {
+    await updateDoc(doc(this.firestore, `albums/${albumId}`), data);
   }
 
   async createinfoAlbums(movie: any){
